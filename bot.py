@@ -2,6 +2,8 @@ import os
 import re
 import time
 import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import telebot
 from telebot import types
 import yt_dlp
@@ -16,6 +18,22 @@ TIKTOK_URL_PATTERN = re.compile(
     r"https?://(?:www\.|vm\.|vt\.|m\.)?tiktok\.com/[^\s<>\"']+",
     re.IGNORECASE,
 )
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def log_message(self, format, *args):
+        return
+
+
+def start_health_server():
+    port = int(os.environ.get("PORT", 10000))
+    server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    server.serve_forever()
 
 
 def extract_tiktok_urls(text: str) -> list[str]:
@@ -141,5 +159,6 @@ def handle_message(message):
 
 
 if __name__ == "__main__":
+    threading.Thread(target=start_health_server, daemon=True).start()
     print("Bot is running...")
     bot.infinity_polling(skip_pending=True, timeout=30, long_polling_timeout=30)
